@@ -1,0 +1,13 @@
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource/noto-sans-ethiopic/400.css';
+@import '@fontsource/noto-sans-ethiopic/600.css';
+@import '@fontsource/noto-sans-ethiopic/800.css';
+
+button, input, select, textarea { font-family: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+.nav-item { transition: background .15s, border-color .15s; }
+.nav-item:not([aria-current="page"]):hover { background: rgba(255,255,255,.07) !important; }
+.card-lift { transition: box-shadow .2s, transform .2s; }
+.card-lift:hover { box-shadow: 0 8px 24px rgba(30,125,34,.13) !important; }
+.row-btn:hover { background: var(--c-green-light) !important; }
+.hero-photo { background-image: url('/hero_children.jpg'); background-size: cover; background-repeat: no-repeat; }
