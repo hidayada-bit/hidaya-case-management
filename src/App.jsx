@@ -832,172 +832,125 @@ function Sidebar({ page, setPage, collapsed, setCollapsed, user, onSignOut, role
   const activePage = page === 'detail' ? 'families' : ['projects', 'branches', 'project-detail'].includes(page) ? 'projects' : page
   return (
     <aside style={{
-      width: collapsed ? 66 : 220, flexShrink: 0,
+      width: collapsed ? 72 : 236, flexShrink: 0, position: 'sticky', top: 0, height: '100vh',
       background: `linear-gradient(180deg, ${B.sidebar} 0%, ${B.sidebarMid} 100%)`,
-      height: '100vh', position: 'sticky', top: 0,
       display: 'flex', flexDirection: 'column',
       transition: 'width 0.22s ease', overflow: 'hidden',
-      boxShadow: `4px 0 24px rgba(0,0,0,0.25)`,
     }}>
-      {/* Logo area */}
-      <div style={{
-        padding: collapsed ? '16px 10px' : '16px',
-        borderBottom: `1px solid rgba(255,255,255,0.08)`,
-        display: 'flex', alignItems: 'center', gap: 10,
-        justifyContent: collapsed ? 'center' : 'flex-start',
-        background: 'rgba(0,0,0,0.15)',
-      }}>
-        <div style={{
-          width: 42, height: 42, borderRadius: 12,
-          background: '#fff', display: 'flex', alignItems: 'center',
-          justifyContent: 'center', flexShrink: 0, overflow: 'hidden',
-          boxShadow: `0 2px 10px rgba(245,168,0,0.4), 0 0 0 2px ${B.gold}`,
-        }}>
-          <img src="/HDA_LOGO.png" alt="HDA"
-            style={{ width: 38, height: 38, objectFit: 'contain' }}
-            onError={e => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex' }} />
-          <div style={{ display: 'none', width: 38, height: 38, alignItems: 'center', justifyContent: 'center', fontSize: 22 }}><Icon name="shield" size={22} color={B.green} /></div>
+      {/* Soft contour lines, bottom left */}
+      <svg aria-hidden="true" width="260" height="170" viewBox="0 0 260 170" fill="none" style={{ position: 'absolute', left: 0, bottom: 0, opacity: 0.55, pointerEvents: 'none' }}>
+        {[0, 1, 2, 3, 4, 5].map(i => <path key={i} d={`M-10 ${150 - i * 4} C 50 ${100 - i * 10}, 110 ${170 - i * 12}, 270 ${60 - i * 14}`} stroke={i % 2 ? '#2e9e33' : B.gold} strokeWidth="1" opacity={0.5 - i * 0.05} />)}
+      </svg>
+
+      {/* Brand */}
+      <div style={{ padding: collapsed ? '20px 0 16px' : '20px 18px 16px', display: 'flex', alignItems: 'center', gap: 12, justifyContent: collapsed ? 'center' : 'flex-start', position: 'relative' }}>
+        <div style={{ width: 52, height: 52, borderRadius: '50%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden', boxShadow: `0 0 0 3px ${B.gold}` }}>
+          <img src="/HDA_LOGO.png" alt="HDA" style={{ width: 44, height: 44, objectFit: 'contain' }} onError={e => { e.target.style.display = 'none' }} />
         </div>
         {!collapsed && (
           <div>
-            <div style={{ fontSize: 13, fontWeight: 800, color: B.gold, lineHeight: 1.2, letterSpacing: '-0.02em' }}>HDA</div>
-            <div style={{ fontSize: 9, color: '#a5d6a7', fontWeight: 500, lineHeight: 1.3 }}>{tl('Hidaya Development')}</div>
-            <div style={{ fontSize: 9, color: '#81c784', fontWeight: 500 }}>{tl('Association')}</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: B.gold, lineHeight: 1.05, letterSpacing: '-0.01em' }}>HDA</div>
+            <div style={{ fontSize: 11, color: '#d6efd8', fontWeight: 500, lineHeight: 1.3 }}>{tl('Hidaya Development')}<br />{tl('Association')}</div>
           </div>
         )}
       </div>
 
-      {/* Nav items */}
-      <nav style={{ flex: 1, padding: '12px 6px' }}>
+      {/* Nav */}
+      <nav className="hide-scroll" style={{ flex: 1, padding: '10px 12px', overflowY: 'auto', position: 'relative' }}>
         {NAV.filter(i => canOpenPage(role, i.id)).map(item => {
           const active = activePage === item.id
           return (
             <button
-              key={item.id}
-              onClick={() => setPage(item.id)}
+              key={item.id} className="nav-item" onClick={() => setPage(item.id)}
+              aria-current={active ? 'page' : undefined} title={collapsed ? item.label : undefined}
               style={{
-                width: '100%', padding: collapsed ? '12px' : '10px 14px',
-                borderRadius: 10, border: 'none', cursor: 'pointer',
-                background: active
-                  ? `linear-gradient(135deg, rgba(30,125,34,0.5), rgba(46,158,51,0.3))`
-                  : 'transparent',
-                display: 'flex', alignItems: 'center', gap: 10,
-                marginBottom: 4,
-                justifyContent: collapsed ? 'center' : 'flex-start',
-                transition: 'all 0.15s',
-                borderLeft: active ? `3px solid ${B.gold}` : '3px solid transparent',
-                paddingLeft: active && !collapsed ? '11px' : undefined,
+                width: '100%', minHeight: 44, padding: collapsed ? 0 : '0 14px', marginBottom: 4,
+                borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit',
+                background: active ? 'rgba(46,158,51,0.28)' : 'transparent',
+                border: active ? '1.5px solid rgba(139,214,142,0.75)' : '1.5px solid transparent',
+                display: 'flex', alignItems: 'center', gap: 13, justifyContent: collapsed ? 'center' : 'flex-start',
               }}
-              onMouseEnter={e => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.06)' }}
-              onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent' }}
             >
               <span style={{ position: 'relative', display: 'inline-flex' }}>
-                <Icon name={item.icon} size={18} color={active ? B.gold : '#81c784'} />
-                {collapsed && badges[item.id] > 0 && <span style={{ position: 'absolute', top: -6, right: -8, minWidth: 15, height: 15, padding: '0 4px', borderRadius: 8, background: '#dc2626', color: '#fff', fontSize: 9, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{badges[item.id]}</span>}
+                <Icon name={item.icon} size={20} color={active ? '#fff' : '#d6efd8'} />
+                {collapsed && badges[item.id] > 0 && <span style={{ position: 'absolute', top: -6, right: -8, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 8, background: '#dc2626', color: '#fff', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{badges[item.id]}</span>}
               </span>
-              {!collapsed && (
-                <span style={{
-                  fontSize: 13, fontWeight: active ? 700 : 500,
-                  color: active ? B.gold : '#a5d6a7', flex: 1, textAlign: 'left',
-                }}>{item.label}</span>
-              )}
-              {!collapsed && badges[item.id] > 0 && <span style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 10, background: '#dc2626', color: '#fff', fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{badges[item.id]}</span>}
+              {!collapsed && <span style={{ fontSize: 14.5, fontWeight: active ? 700 : 500, color: active ? '#fff' : '#d6efd8', flex: 1, textAlign: 'left' }}>{item.label}</span>}
+              {!collapsed && badges[item.id] > 0 && <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 11, background: '#dc2626', color: '#fff', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{badges[item.id]}</span>}
             </button>
           )
         })}
       </nav>
 
-      {/* User + sign out */}
-      <div style={{ padding: collapsed ? '10px 6px' : '10px 12px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-        {!collapsed && user && (
-          <div style={{ marginBottom: 8, padding: '8px 10px', background: 'rgba(255,255,255,0.06)', borderRadius: 8 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: B.greenLight, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {user.full_name || user.email}
+      {/* Person card with sign out */}
+      <div style={{ padding: collapsed ? '10px 8px 16px' : '10px 14px 18px', position: 'relative' }}>
+        <div style={{ border: '1px solid rgba(255,255,255,0.18)', borderRadius: 16, background: 'rgba(255,255,255,0.05)', overflow: 'hidden' }}>
+          {user && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: collapsed ? '10px 0' : '12px', justifyContent: collapsed ? 'center' : 'flex-start' }}>
+              <Avatar name={user.full_name || user.email} photoUrl={user.profile_photo_url} size={40} radius={20} />
+              {!collapsed && (
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.full_name || user.email}</div>
+                  <div style={{ fontSize: 12, color: '#b9dfbc' }}>{roleLabel(user.role)}</div>
+                </div>
+              )}
             </div>
-            <div style={{ fontSize: 10, color: '#81c784', marginTop: 1 }}>{roleLabel(user.role)}</div>
-          </div>
-        )}
-        <button
-          onClick={onSignOut}
-          style={{
-            width: '100%', padding: '8px',
-            background: 'rgba(255,255,255,0.06)',
-            border: '1px solid rgba(255,255,255,0.12)',
-            borderRadius: 8, cursor: 'pointer', color: '#a5d6a7', fontSize: 12,
-            display: 'flex', alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start', gap: 6,
-            transition: 'all 0.15s',
-          }}
-          onMouseEnter={e => { e.currentTarget.style.background = 'rgba(220,38,38,0.15)'; e.currentTarget.style.color = '#fca5a5' }}
-          onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.06)'; e.currentTarget.style.color = '#a5d6a7' }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-          {!collapsed && tl('Sign Out')}
-        </button>
+          )}
+          <button onClick={onSignOut} title={tl('Sign Out')} style={{ width: '100%', padding: '10px', background: 'rgba(255,255,255,0.06)', border: 'none', borderTop: '1px solid rgba(255,255,255,0.14)', cursor: 'pointer', color: '#d6efd8', fontSize: 13.5, fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+            onMouseEnter={e => { e.currentTarget.style.color = '#fca5a5' }} onMouseLeave={e => { e.currentTarget.style.color = '#d6efd8' }}>
+            <Icon name="logout" size={15} />{!collapsed && tl('Sign Out')}
+          </button>
+        </div>
       </div>
-      <button
-        onClick={() => setCollapsed(!collapsed)}
-        style={{
-          margin: '0 6px 10px', padding: '7px',
-          border: '1px solid rgba(255,255,255,0.1)',
-          borderRadius: 8, background: 'transparent', cursor: 'pointer',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          transition: 'background 0.15s',
-        }}
-        onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.08)'}
-        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#81c784" strokeWidth="2" strokeLinecap="round">
-          {collapsed ? <polyline points="9 18 15 12 9 6" /> : <polyline points="15 18 9 12 15 6" />}
-        </svg>
-      </button>
     </aside>
   )
 }
 
 // ─── HEADER ───────────────────────────────────────────────────────────────────
-function Header({ title, breadcrumb, isMobile, user, isDark, onToggleTheme, onOpenFamily, onSignOut }) {
+function Header({ title, subtitle, breadcrumb, isMobile, user, isDark, onToggleTheme, onToggleMenu, onOpenFamily, onSignOut }) {
+  const roundBtn = { background: B.card, border: `1px solid ${B.border}`, borderRadius: '50%', width: 40, height: 40, cursor: 'pointer', color: B.text, display: 'flex', alignItems: 'center', justifyContent: 'center' }
   return (
     <div style={{
-      background: B.card, borderBottom: `2px solid ${B.greenLight}`,
-      padding: isMobile ? '0 16px' : '0 26px',
-      height: 58, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      background: B.card, borderBottom: `1px solid ${B.border}`,
+      padding: isMobile ? '0 14px' : '0 24px', height: 68,
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
       position: 'sticky', top: 0, zIndex: 50,
-      boxShadow: `0 2px 12px rgba(30,125,34,0.08)`,
     }}>
-      <div>
-        {breadcrumb
-          ? <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              {breadcrumb.map((b, i) => (
-                <span key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {i > 0 && <Icon name="chevron" size={14} color={B.textLight} />}
-                  <span style={{
-                    fontSize: isMobile ? 12 : 13,
-                    color: i === breadcrumb.length - 1 ? B.text : B.textLight,
-                    fontWeight: i === breadcrumb.length - 1 ? 700 : 500,
-                    maxWidth: isMobile ? 120 : 'none',
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}>{b}</span>
-                </span>
-              ))}
-            </div>
-          : <span style={{ fontSize: isMobile ? 15 : 17, fontWeight: 800, color: B.text }}>{title}</span>
-        }
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
+        {!isMobile && onToggleMenu && (
+          <button onClick={onToggleMenu} aria-label="Toggle menu" style={{ background: B.card, border: `1px solid ${B.border}`, borderRadius: 12, width: 42, height: 42, cursor: 'pointer', color: B.text, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Icon name="menu" size={20} />
+          </button>
+        )}
+        <div style={{ minWidth: 0 }}>
+          {breadcrumb
+            ? <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                {breadcrumb.map((b, i) => (
+                  <span key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {i > 0 && <Icon name="chevron" size={14} color={B.textLight} />}
+                    <span style={{
+                      fontSize: isMobile ? 12 : 14, color: i === breadcrumb.length - 1 ? B.text : B.textLight, fontWeight: i === breadcrumb.length - 1 ? 800 : 500,
+                      maxWidth: isMobile ? 120 : 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    }}>{b}</span>
+                  </span>
+                ))}
+              </div>
+            : <>
+                <div style={{ fontSize: isMobile ? 17 : 21, fontWeight: 800, color: B.text, lineHeight: 1.2 }}>{title}</div>
+                {subtitle && !isMobile && <div style={{ fontSize: 13.5, color: B.textMid }}>{subtitle}</div>}
+              </>
+          }
+        </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        {!isMobile && <span style={{ fontSize: 12, color: B.textMid, fontWeight: 600 }}>{tl('HDA Staff Portal')}</span>}
         <NotificationBell user={user} onOpenFamily={onOpenFamily} isMobile={isMobile} />
-        <button onClick={onToggleTheme} aria-label={isDark ? 'Switch to light mode' : 'Switch to night mode'} title={isDark ? 'Light mode' : 'Night mode'}
-          style={{ background: B.greenLight, border: `1px solid ${B.border}`, borderRadius: 10, width: 36, height: 36, cursor: 'pointer', color: B.greenDark, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {!isMobile && <span style={{ fontSize: 13.5, color: B.text, fontWeight: 500, border: `1px solid ${B.border}`, borderRadius: 22, padding: '9px 16px', background: B.card }}>{tl('HDA Staff Portal')}</span>}
+        <button onClick={onToggleTheme} aria-label={isDark ? 'Switch to light mode' : 'Switch to night mode'} title={isDark ? 'Light mode' : 'Night mode'} style={roundBtn}>
           <Icon name={isDark ? 'sun' : 'moon'} size={17} />
         </button>
-        {user && <Avatar name={user.full_name || user.email} photoUrl={user.profile_photo_url} size={34} radius={10} clickable={true} />}
+        {user && <Avatar name={user.full_name || user.email} photoUrl={user.profile_photo_url} size={38} radius={19} clickable={true} />}
         {isMobile && onSignOut && (
-          <button onClick={() => { if (window.confirm(tl('Sign out of HDA Case Management?'))) onSignOut() }} aria-label={tl('Sign out')} title={tl('Sign out')}
-            style={{ background: B.errBg, border: `1px solid ${B.errBorder}`, borderRadius: 10, width: 36, height: 36, cursor: 'pointer', color: B.red, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button onClick={() => { if (window.confirm(tl('Sign out of HDA Case Management?'))) onSignOut() }} aria-label={tl('Sign out')} title={tl('Sign out')} style={{ ...roundBtn, background: B.errBg, border: `1px solid ${B.errBorder}`, color: B.red }}>
             <Icon name="logout" size={17} />
           </button>
         )}
@@ -2805,12 +2758,12 @@ export default function App() {
     : page === 'project-detail'
       ? selectedProject === 'HF' ? ['Projects', 'HF', selectedBranch] : ['Projects', 'OVC']
       : page === 'branches' ? ['Projects', 'HF'] : null
-  const pageTitle = { dashboard: 'Dashboard', detail: 'Family Details', analytics: 'Statistics', academics: 'Academics', settings: 'Settings', projects: 'Projects', branches: 'HF Branches', 'project-detail': 'Beneficiaries', messaging: 'Send Message', banklist: 'Bank List', agreements: 'Agreements', approvals: 'Approvals', mysubs: 'My Submissions', payments: 'Payments', archive: 'Transferred Families', users: 'Staff & Access' }[page]
+  const pageTitle = { dashboard: 'Dashboard', families: 'Families', detail: 'Family Details', analytics: 'Statistics', academics: 'Academics', settings: 'Settings', projects: 'Projects', branches: 'HF Branches', 'project-detail': 'Beneficiaries', messaging: 'Send Message', banklist: 'Bank List', agreements: 'Agreements', approvals: 'Approvals', mysubs: 'My Submissions', payments: 'Payments', archive: 'Transferred Families', users: 'Staff & Access' }[page]
 
   return (
     <div style={{
       display: 'flex', minHeight: '100vh', background: B.bg,
-      fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif",
+      fontFamily: 'var(--font-body)',
     }}>
       <style>{`
         * { box-sizing: border-box; }
@@ -2866,7 +2819,7 @@ export default function App() {
 
       {/* Main content */}
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, paddingBottom: isMobile ? 'calc(54px + env(safe-area-inset-bottom))' : 0 }}>
-        <Header title={pageTitle} breadcrumb={breadcrumb} isMobile={isMobile} user={user} isDark={isDark} onToggleTheme={toggleTheme} onSignOut={signOut} onOpenFamily={id => { const f = families.find(x => x.id === id); if (f) openFamily(f) }} />
+        <Header title={pageTitle} subtitle={page === 'dashboard' ? tl('Welcome back, {first}!', { first: (user?.full_name || '').split(' ')[0] }) : null} onToggleMenu={() => setCollapsed(c => !c)} breadcrumb={breadcrumb} isMobile={isMobile} user={user} isDark={isDark} onToggleTheme={toggleTheme} onSignOut={signOut} onOpenFamily={id => { const f = families.find(x => x.id === id); if (f) openFamily(f) }} />
         <div style={{ flex: 1, overflowY: 'auto' }}>
           {!allowed && (
             <div style={{ padding: '70px 20px', textAlign: 'center', color: B.textMid }}>
