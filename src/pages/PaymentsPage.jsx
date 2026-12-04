@@ -456,8 +456,11 @@ export default function PaymentsPage({ families, user, canManage, toast, isMobil
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 13.5, color: B.text }}>{r.f.mother_name}</div>
-                      <div style={{ fontSize: 11, color: B.textLight }}>{r.f.family_code}{r.f.account_number ? '' : ` · ${tl('No account')}`}</div>
+                      <div style={{ fontSize: 11, color: B.textLight }}>{r.f.family_code}{r.f.account_number ? '' : ` · ${tl('No account')}`}{isHeld(r.f) && r.f.case_reason ? ` · ${r.f.case_reason}` : ''}</div>
                     </div>
+                    {isHeld(r.f)
+                      ? <span title={r.f.case_reason || ''} style={{ background: B.infoBg, color: B.infoText, padding: '4px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{tl('On hold')}</span>
+                      : <span style={{ color: B.textLight, fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>{tl('Not on hold')}</span>}
                     <Badge s={r.status} />
                   </div>
                 )
