@@ -73,8 +73,8 @@ export async function buildBankLetterDocx(templateBuffer, { letter, rows, totalT
   const cell = (text, j, o = {}) => new TableCell({
     borders, width: { size: W[j], type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER,
     shading: o.head ? { type: ShadingType.CLEAR, fill: '1E7D22', color: 'auto' } : undefined,
-    margins: { top: 50, bottom: 50, left: 90, right: 90 },
-    children: [new Paragraph({ alignment: j === 3 ? AlignmentType.RIGHT : (o.head && j === 0 ? AlignmentType.CENTER : AlignmentType.LEFT), spacing: { after: 0 }, children: [run(String(text ?? ''), { bold: o.head || o.bold, color: o.head ? 'FFFFFF' : undefined, size: o.head ? 21 : 22 })] })],
+    margins: { top: 30, bottom: 30, left: 90, right: 90 }, // cell text is shorter than the row (260 + 60 < 380), so no app can stretch a row
+    children: [new Paragraph({ alignment: j === 3 ? AlignmentType.RIGHT : (o.head && j === 0 ? AlignmentType.CENTER : AlignmentType.LEFT), spacing: { before: 0, after: 0, line: 260, lineRule: LineRuleType.EXACT }, children: [run(String(text ?? ''), { bold: o.head || o.bold, color: o.head ? 'FFFFFF' : undefined, size: o.head ? 21 : 22 })] })],
   })
   const heads = ['No.', "Parent's/Guardian's Name", 'Account No', 'Amount in birr', 'Remark']
   const exact = { value: ROW, rule: HeightRule.EXACT }
@@ -126,7 +126,7 @@ export async function buildBankLetterDocx(templateBuffer, { letter, rows, totalT
   const chunks = splitRows(rows, topH)
   const last = chunks.length - 1
   const contHead = () => para_([run(`${letter.subject} (continued)`, { bold: true, underline: true })], { after: 120 })
-  const brk = '<w:p><w:pPr><w:spacing w:after="0" w:line="20" w:lineRule="exact"/><w:sectPr>SECT</w:sectPr></w:pPr></w:p>'
+  const brk = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr><w:sectPr>SECT</w:sectPr></w:pPr></w:p>'
 
   const tz = await JSZip.loadAsync(templateBuffer)
   let doc = await tz.file('word/document.xml').async('string')
