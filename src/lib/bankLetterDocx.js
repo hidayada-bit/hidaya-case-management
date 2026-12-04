@@ -10,15 +10,15 @@ const NO_PROOF = { value: 'zxx' } // "no language": stops Word's red spell-check
 
 // ── page geometry (twips; 1440 = 1 inch) ──
 const PAGE_H = 15840, TOP_MARGIN = 2160            // letterhead header lives in the top margin
-const BOTTOM_MARGIN = 3960                         // 2.75 in: always bigger than the footer (signature + page no. + HDA footer), so the body area never changes
+const BOTTOM_MARGIN = 3672                         // 2.55 in: just bigger than the footer (signature + page no. + HDA footer, about 2.2 in), so the body area never changes
 const BODY_H = PAGE_H - TOP_MARGIN - BOTTOM_MARGIN // 9720
 const ROW = 380                                    // exact height of every table row
 const LINE = 280                                   // exact line height of the letter text
 const BODY_LINE = 300                              // exact line height of the letter paragraph
 const CONT_H = LINE + 120                          // "Request for Urgent Transfer (continued)" heading on later pages
-const SIG_H = 620 + 30 + 2 * 260                   // signature block: room to sign + line + name + title
+const SIG_H = 520 + 30 + 2 * 260                   // signature block: room to sign + line + name + title
 const CLOSING_H = 240 + LINE                       // "Yours sincerely," with space before
-const SPARE = ROW                                  // one row of safety on every page
+const SPARE = 2 * ROW                               // two rows of safety on every page (Word measures slightly taller than other apps)
 
 const bodyOf = xml => {
   const a = xml.indexOf('<w:body>') + 8
@@ -100,7 +100,7 @@ export async function buildBankLetterDocx(templateBuffer, { letter, rows, totalT
     width: { size: sigs.length > 1 ? 9360 : SW, type: WidthType.DXA }, columnWidths: colsW,
     borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },
     rows: [
-      new TableRow({ cantSplit: true, height: { value: 620, rule: HeightRule.EXACT }, children: sigCells(() => new TableCell({ borders: noB, width: { size: SW, type: WidthType.DXA }, children: [new Paragraph({ keepNext: true, children: [] })] })) }),
+      new TableRow({ cantSplit: true, height: { value: 520, rule: HeightRule.EXACT }, children: sigCells(() => new TableCell({ borders: noB, width: { size: SW, type: WidthType.DXA }, children: [new Paragraph({ keepNext: true, children: [] })] })) }),
       new TableRow({ cantSplit: true, children: sigCells(s => new TableCell({
         borders: { ...noB, top: { style: BorderStyle.SINGLE, size: 6, color: '000000' } }, width: { size: SW, type: WidthType.DXA }, margins: { top: 30, bottom: 0, left: 0, right: 100 },
         children: [
