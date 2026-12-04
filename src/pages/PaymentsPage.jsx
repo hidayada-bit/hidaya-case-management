@@ -8,6 +8,7 @@ import { B } from '../lib/theme'
 import { logActivity } from '../lib/activity'
 import CsoReport from './CsoReport'
 import { tl } from '../lib/i18n'
+import { DEFAULT_LETTER_SETTINGS, amountWords, figure, monthOnly } from '../lib/letter'
 
 const HF_BRANCHES = ['Addis Ababa', 'Bishoftu', 'Dangla', 'Bure', 'Dire Dawa', 'Nekemte', 'Chagni']
 
@@ -47,10 +48,10 @@ function Badge({ s }) {
   )
 }
 
-function Sheet({ title, onClose, children, isMobile }) {
+function Sheet({ title, onClose, children, isMobile, maxWidth = 440 }) {
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(13,59,15,0.5)', zIndex: 9000, display: 'flex', alignItems: isMobile ? 'flex-end' : 'center', justifyContent: 'center', padding: isMobile ? 0 : 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: B.card, width: '100%', maxWidth: 440, borderRadius: isMobile ? '20px 20px 0 0' : 18, boxShadow: '0 32px 80px rgba(0,0,0,0.3)', maxHeight: '92vh', overflow: 'auto' }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: B.card, width: '100%', maxWidth, borderRadius: isMobile ? '20px 20px 0 0' : 18, boxShadow: '0 32px 80px rgba(0,0,0,0.3)', maxHeight: '92vh', overflow: 'auto' }}>
         <div style={{ padding: '14px 20px', borderBottom: `2px solid ${B.greenLight}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 16, fontWeight: 800, color: B.text }}>{title}</span>
           <button onClick={onClose} aria-label={tl('Close')} style={{ background: B.greenLight, border: `1px solid ${B.border}`, borderRadius: 8, width: 32, height: 32, cursor: 'pointer', color: B.greenDark, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={16} /></button>
@@ -63,7 +64,7 @@ function Sheet({ title, onClose, children, isMobile }) {
 
 const Lbl = ({ children }) => <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: B.textMid, marginBottom: 6 }}>{children}</label>
 
-export default function PaymentsPage({ families, user, canManage, toast, isMobile, childCounts = {}, rates = DEFAULT_RATES, staffNames = {}, allChildren = [] }) {
+export default function PaymentsPage({ families, user, canManage, toast, isMobile, childCounts = {}, rates = DEFAULT_RATES, staffNames = {}, allChildren = [], letterSettings = DEFAULT_LETTER_SETTINGS }) {
   const [showReport, setShowReport] = useState(false)
   const isHeld = f => caseState(f) === 'on_hold'
   const signedBy = p => (p?.recorded_by && staffNames[p.recorded_by]) || null
@@ -81,6 +82,9 @@ export default function PaymentsPage({ families, user, canManage, toast, isMobil
   const [selected, setSelected] = useState(new Set())
   const [modal, setModal] = useState(null) // { kind: 'paid'|'issue'|'reset', targets: [family] }
   const [form, setForm] = useState({ amount: '', paid_on: todayStr(), reference: '', notes: '', status: 'failed' })
+  // Unpaid-notice letter: pick ONE beneficiary, then review / edit the text, then download the Word file
+  const [letter, setLetter] = useState(null) // { famId, q, num, text } while the dialog is open
+  const [letterBusy, setLetterBusy] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -191,6 +195,59 @@ export default function PaymentsPage({ families, user, canManage, toast, isMobil
     finally { setSaving(false) }
   }
 
+  // ── Unpaid-notice letter ──
+  // Everyone in the chosen month who is not paid yet (unpaid, failed, on hold), ignoring the list filters
+  const unpaidAll = useMemo(() => eligible
+    .map(f => { const p = payments[f.id]; return { f, p, status: isHeld(f) && p?.status !== 'paid' ? 'pending' : (p?.status || 'pending') } })
+    .filter(r => r.status !== 'paid')
+    .sort((a, b) => (a.f.mother_name || '').localeCompare(b.f.mother_name || '')), [eligible, payments]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const draftText = (f, p) => {
+    const amt = calc(f)
+    const parts = [
+      `We would like to kindly inform you that your monthly support of ${amountWords(amt)} (${figure(amt)}) for the month of ${monthOnly(month)} ${month.slice(0, 4)} has not yet been paid to you.`,
+    ]
+    if (!f.account_number) parts.push('We currently do not have a bank account number on file for you.')
+    else if (p?.status === 'failed' && p?.notes) parts.push(`The reason recorded is: ${p.notes}.`)
+    else if (p?.status === 'on_hold' && p?.notes) parts.push(`Your payment is on hold: ${p.notes}.`)
+    parts.push('Please contact our office as soon as possible and bring the required documents or the correct bank account details, so that we can process your payment without further delay.')
+    return parts.join('\n\n')
+  }
+  const openLetter = () => setLetter({ famId: null, q: '', num: '', text: '' })
+  const pickLetterFamily = r => setLetter(l => ({ ...l, famId: r.f.id, text: draftText(r.f, r.p) }))
+
+  const downloadLetter = async () => {
+    const r = unpaidAll.find(x => x.f.id === letter?.famId)
+    if (!r) { toast(tl('Please select the beneficiary first'), 'error'); return }
+    setLetterBusy(true)
+    try {
+      const yy = String(new Date().getFullYear()).slice(-2)
+      const ref = letter.num.trim() ? `HDA/${String(letter.num.trim()).padStart(3, '0')}/${yy}` : ''
+      const res = await fetch('/hda_letter_template.docx')
+      if (!res.ok) throw new Error(tl('Could not open the file'))
+      const { buildUnpaidLetterDocx } = await import('../lib/unpaidLetterDocx')
+      const f = r.f
+      const blob = await buildUnpaidLetterDocx(await res.arrayBuffer(), {
+        date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }),
+        ref,
+        toLines: [f.mother_name, f.family_code ? `Family Code: ${f.family_code}` : '', f.project === 'HF' && f.branch ? `${f.branch} Branch` : ''].filter(Boolean),
+        subject: `Notice of Unpaid Monthly Support – ${monthOnly(month)} ${month.slice(0, 4)}`,
+        salutation: `Dear ${f.mother_name},`,
+        paragraphs: letter.text.split(/\n\s*\n/).map(t => t.trim()).filter(Boolean),
+        closing: 'Thank you for your kind cooperation.',
+        regards: 'Yours sincerely,',
+        signatories: letterSettings?.signatories || DEFAULT_LETTER_SETTINGS.signatories,
+      })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `Unpaid-letter-${(f.family_code || f.mother_name).replace(/[^\w-]+/g, '_')}-${month}.docx`
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+      logActivity(user, 'payment', `${user?.full_name || 'Someone'} prepared an unpaid-payment letter for ${f.mother_name} — ${monthLabel(month)}${ref ? ` (${ref})` : ''}`, f.id)
+      setLetter(null)
+    } catch (e) { toast(e.message, 'error') }
+    finally { setLetterBusy(false) }
+  }
+
   const exportCSV = () => {
     const header = ['No', 'Family Code', 'Beneficiary', 'Phone', 'Project', 'Branch', 'Bank', 'Account No', 'Amount', 'Status', 'Paid On', 'Reference', 'Notes']
     const lines = rows.map((r, i) => [i + 1, r.f.family_code, r.f.mother_name, r.f.phone_number || '', r.f.project || '', r.f.branch || '', r.f.bank || '', r.f.account_number || '', r.amount ?? '', STATUS[r.status].label, r.p?.paid_on || '', r.p?.reference || '', r.p?.notes || ''])
@@ -295,6 +352,7 @@ export default function PaymentsPage({ families, user, canManage, toast, isMobil
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {canManage && <button style={btn('primary', !selected.size)} disabled={!selected.size} onClick={() => openModal('paid', selTargets)}><Icon name="check" size={15} />{tl('Mark paid (')}{selected.size})</button>}
           {canManage && <button style={btn('danger', !selected.size)} disabled={!selected.size} onClick={() => openModal('issue', selTargets)}><Icon name="alert" size={15} />{tl('Report issue')}</button>}
+          {canManage && <button style={btn('gold', !unpaidAll.length)} disabled={!unpaidAll.length} onClick={openLetter}><Icon name="file" size={15} />{tl('Unpaid letter')}</button>}
           <button style={btn('secondary')} onClick={exportCSV}><Icon name="download" size={15} />CSV</button>
         </div>
       </div>
@@ -374,6 +432,56 @@ export default function PaymentsPage({ families, user, canManage, toast, isMobil
       </div>
 
       {!canManage && <div style={{ fontSize: 12, color: B.textLight, marginTop: 12, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="lock" size={13} />{tl('You have view-only access to payments. Finance and administrators can record them.')}</div>}
+
+      {/* Unpaid-letter dialog: choose the beneficiary, review the text, download */}
+      {letter && (() => {
+        const q = letter.q.trim().toLowerCase()
+        const list = unpaidAll.filter(r => !q || r.f.mother_name.toLowerCase().includes(q) || (r.f.family_code || '').toLowerCase().includes(q))
+        const chosen = unpaidAll.find(r => r.f.id === letter.famId)
+        return (
+          <Sheet isMobile={isMobile} maxWidth={560} onClose={() => !letterBusy && setLetter(null)} title={tl('Unpaid letter')}>
+            <div style={{ background: B.greenLight, borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 13, color: B.textMid }}>
+              {monthLabel(month)} · <b style={{ color: B.text }}>{unpaidAll.length}</b> {tl('not paid yet')}
+            </div>
+            <Lbl>{tl('1. Select the beneficiary')}</Lbl>
+            <input value={letter.q} onChange={e => setLetter(l => ({ ...l, q: e.target.value }))} placeholder={tl('Search name, code, account…')} style={{ ...inputStyle, marginBottom: 8 }} />
+            <div style={{ border: `1.5px solid ${B.border}`, borderRadius: 10, maxHeight: 220, overflow: 'auto', marginBottom: 16 }}>
+              {list.length === 0 && <div style={{ padding: 16, textAlign: 'center', color: B.textLight, fontSize: 13 }}>{tl('No beneficiaries match')}</div>}
+              {list.map(r => {
+                const on = r.f.id === letter.famId
+                return (
+                  <div key={r.f.id} onClick={() => pickLetterFamily(r)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', cursor: 'pointer', borderBottom: `1px solid ${B.greenLight}`, background: on ? B.greenLight : B.card }}>
+                    <div style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${on ? B.green : B.textLight}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      {on && <div style={{ width: 8, height: 8, borderRadius: '50%', background: B.green }} />}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 13.5, color: B.text }}>{r.f.mother_name}</div>
+                      <div style={{ fontSize: 11, color: B.textLight }}>{r.f.family_code}{r.f.account_number ? '' : ` · ${tl('No account')}`}</div>
+                    </div>
+                    <Badge s={r.status} />
+                  </div>
+                )
+              })}
+            </div>
+            {chosen && (<>
+              <div style={{ marginBottom: 14 }}>
+                <Lbl>{tl('2. Letter Ref No (optional)')}</Lbl>
+                <input type="number" inputMode="numeric" min="1" value={letter.num} onChange={e => setLetter(l => ({ ...l, num: e.target.value }))} placeholder="e.g. 45" style={inputStyle} />
+              </div>
+              <div style={{ marginBottom: 18 }}>
+                <Lbl>{tl('3. Letter text (you can edit it)')}</Lbl>
+                <textarea rows={9} value={letter.text} onChange={e => setLetter(l => ({ ...l, text: e.target.value }))} style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5 }} />
+              </div>
+            </>)}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexDirection: isMobile ? 'column-reverse' : 'row' }}>
+              <button style={btn('secondary', letterBusy)} disabled={letterBusy} onClick={() => setLetter(null)}>{tl('Cancel')}</button>
+              <button style={btn('primary', letterBusy || !chosen)} disabled={letterBusy || !chosen} onClick={downloadLetter}>
+                {letterBusy ? <><Icon name="spinner" size={15} spin />{tl('Saving…')}</> : <><Icon name="download" size={15} />{tl('Download letter (Word)')}</>}
+              </button>
+            </div>
+          </Sheet>
+        )
+      })()}
 
       {/* Modal */}
       {modal && (
