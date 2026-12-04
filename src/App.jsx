@@ -2895,7 +2895,7 @@ export default function App() {
           {allowed && page === 'messaging' && <MessagingPage families={liveFamilies} isMobile={isMobile} />}
           {allowed && page === 'banklist' && <BankListPage families={liveFamilies} childCounts={childCounts} rates={rates} user={user} isAdmin={role === 'admin'} canRecord={can(role, 'manage_payments')} letterSettings={letterSettings} toast={toast} isMobile={isMobile} />}
           {allowed && page === 'agreements' && <AgreementsPage user={user} canUpload={can(role, 'manage_agreements')} canDelete={role === 'admin'} toast={toast} isMobile={isMobile} />}
-          {allowed && page === 'payments' && <PaymentsPage allChildren={liveChildren} families={liveFamilies} staffNames={staffNames} childCounts={childCounts} rates={rates} user={user} canManage={can(role, 'manage_payments')} toast={toast} isMobile={isMobile} />}
+          {allowed && page === 'payments' && <PaymentsPage allChildren={liveChildren} families={liveFamilies} staffNames={staffNames} childCounts={childCounts} rates={rates} letterSettings={letterSettings} user={user} canManage={can(role, 'manage_payments')} toast={toast} isMobile={isMobile} />}
           {allowed && page === 'approvals' && (
             <ApprovalsPage
               families={families} children={children} staffNames={staffNames}
