@@ -150,7 +150,7 @@ function BankLetter({ families, bank, project, onClose, isMobile, childCounts = 
 
   const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
   const [copied, setCopied] = useState(false)
-  const [dialog, setDialog] = useState(null) // 'print' | 'csv' | 'excel' | 'copy'
+  const [dialog, setDialog] = useState(null) // 'print' | 'csv' | 'excel' | 'word' | 'copy'
   const [busy, setBusy] = useState(false)
   const [issued, setIssued] = useState(null) // { ref, month } once a bank letter has been issued
   const totalAmount = filtered.reduce((t, f) => t + f._amount, 0)
@@ -313,11 +313,27 @@ function BankLetter({ families, bank, project, onClose, isMobile, childCounts = 
     doc.save(`${bank.short}_${project}_RECORDS_${new Date().toISOString().slice(0, 10)}.pdf`)
   }
 
+  // Word file (.docx) on the HDA letterhead; the signature place is in the page footer, so it is on every page.
+  const handleWord = async (meta) => {
+    const res = await fetch('/hda_letter_template.docx')
+    if (!res.ok) throw new Error(tl('Could not open the file'))
+    const { buildBankLetterDocx } = await import('../lib/bankLetterDocx')
+    const P = letterParts(meta)
+    const blob = await buildBankLetterDocx(await res.arrayBuffer(), {
+      letter: P.Lt, rows: filtered.map(f => cells(f)), totalText: fmt(totalAmount), para: P.para, sum: P.sum,
+    })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `${bank.short || bank.id}-${project}-letter-${String(meta.ref).replace(/[\\/]/g, '-')}.docx`
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+  }
+
   const runExport = async (action, meta) => {
     if (!meta && action !== 'copy') { await handleRecordsPdf(); return }
     if (action === 'print') handlePrint(meta)
     else if (action === 'csv') handleExportCSV(meta)
     else if (action === 'excel') handleExportExcel(meta)
+    else if (action === 'word') await handleWord(meta)
     else handleCopy(meta)
   }
 
@@ -336,7 +352,7 @@ function BankLetter({ families, bank, project, onClose, isMobile, childCounts = 
         setIssued(meta)
       }
       await runExport(dialog, meta)
-      const how = { print: 'printed', csv: 'exported (CSV)', excel: 'exported (Excel)', copy: 'copied' }[dialog]
+      const how = { print: 'printed', csv: 'exported (CSV)', excel: 'exported (Excel)', word: 'exported (Word)', copy: 'copied' }[dialog]
       logActivity(user, 'bank', `${user?.full_name || 'Someone'} ${how} the ${bank.name} ${project} list (${filtered.length} families)${meta ? ` for bank use — ${meta.ref}, ${monthText(meta.month)}${canRecord ? '' : ' (payments not recorded)'}` : ' for records'}`)
       setDialog(null)
     } catch (e) { toast(e.message, 'error') }
@@ -508,6 +524,7 @@ function BankLetter({ families, bank, project, onClose, isMobile, childCounts = 
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {!isMobile && <button onClick={() => ask('print')} style={toolBtn('#1e7d22')}><Icon name="print" size={14} />{tl('Print')}</button>}
+          <button onClick={() => ask('word')} style={toolBtn('#2563eb')}><Icon name="file" size={14} />Word</button>
           <button onClick={() => ask('csv')} style={toolBtn('#0891b2')}><Icon name="file" size={14} />CSV</button>
           {!isMobile && <button onClick={() => ask('excel')} style={toolBtn('#059669')}><Icon name="spreadsheet" size={14} />{tl('Excel')}</button>}
           <button onClick={() => ask('copy')} style={toolBtn(copied ? '#6b21a8' : '#7c3aed')}>{copied ? <><Icon name="check" size={14} />{tl('Copied all!')}</> : <><Icon name="copy" size={14} />{tl('Copy all')}</>}</button>
