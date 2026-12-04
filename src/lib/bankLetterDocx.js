@@ -83,8 +83,8 @@ export async function buildBankLetterDocx(templateBuffer, { letter, rows, totalT
 
   // Generate the body and the footer fragment with the docx library, then move them into HDA's template.
   const gen = async children => {
-    const blob = await Packer.toBuffer(new Document({ sections: [{ children }] }))
-    const z = await JSZip.loadAsync(blob)
+    const blob = await Packer.toBlob(new Document({ sections: [{ children }] })) // toBlob works in the browser (toBuffer does not)
+    const z = await JSZip.loadAsync(await blob.arrayBuffer())
     return bodyOf(await z.file('word/document.xml').async('string'))
   }
   const bodyXml = await gen([...top, table, ...closing])
