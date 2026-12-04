@@ -171,8 +171,8 @@ function BankLetter({ families, bank, project, onClose, isMobile, childCounts = 
   }
   const FONT = "font-family:'Times New Roman',Times,serif;font-size:12pt"
   const COLW = ['7%', '35%', '24%', '18%', '16%'] // full-width table like the hand-fixed Word letter
-  const letterTopHtml = P =>
-    `<p style="text-align:right;${FONT}">Date: <u>${esc(P.Lt.date)}</u><br>Ref No: <u>${esc(P.Lt.ref)}</u></p>` +
+  const letterTopHtml = (P, brk = '') =>
+    `<p style="${brk}text-align:right;${FONT}">Date: <u>${esc(P.Lt.date)}</u><br>Ref No: <u>${esc(P.Lt.ref)}</u></p>` +
     `<p style="${FONT}">To: ${esc(P.Lt.toLines[0] || '')}${P.Lt.toLines.slice(1).map(l => `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;${esc(l)}`).join('')}</p>` +
     `<p style="text-align:center;${FONT}"><b>Subject:</b> <u>${esc(P.Lt.subject)}</u></p>` +
     `<p style="text-align:justify;${FONT}">${esc(P.para).replace(esc(P.sum), `<b>${esc(P.sum)}</b>`)}</p>`
@@ -183,21 +183,40 @@ function BankLetter({ families, bank, project, onClose, isMobile, childCounts = 
   // Plain-text (tab-separated) is included as a fallback for apps that only accept text.
   const handleCopy = (meta) => {
     const head = hdrs()
-    const body = filtered.map(f => cells(f))
     const totalRow = ['', 'Total', '', fmt(totalAmount), '']
     const P = meta ? letterParts(meta) : null
-    const top = meta ? [`Date: ${P.Lt.date}`, `Ref No: ${P.Lt.ref}`, '', `To: ${P.Lt.toLines.join(', ')}`, `Subject: ${P.Lt.subject}`, '', P.para, ''] : [RECORDS_MARK, '']
-    const bottom = meta ? ['', P.names.join('\t'), '', '', P.titles.join('\t')] : []
-    const tsv = [...top, head.join('\t'), ...body.map(r => r.join('\t')), totalRow.join('\t'), ...bottom].join('\n')
     const td = (v, j, bold) => `<td style="width:${COLW[j]};border:1px solid #000;padding:4px 8px;${FONT};${j === 3 ? 'text-align:right;' : ''}${bold ? 'font-weight:bold;' : ''}${j === 4 && v ? REMARK_CSS : ''}">${esc(v)}</td>`
-    const html = (meta
-      ? letterTopHtml(P)
-      : `<p><b style="color:#b91c1c">${RECORDS_MARK}</b></p>`) +
+    const tableHtml = (rows, withTotal) =>
       `<table width="100%" style="width:100%;border-collapse:collapse;${FONT}">` +
       `<thead><tr>${head.map((h, j) => `<th style="width:${COLW[j]};border:1px solid #000;padding:4px 8px;${FONT};background:#1e7d22;color:#fff;text-align:left">${esc(h)}</th>`).join('')}</tr></thead>` +
-      `<tbody>${body.map(r => `<tr>${r.map((v, j) => td(v, j, false)).join('')}</tr>`).join('')}` +
-      `<tr>${totalRow.map((v, j) => td(v, j, true)).join('')}</tr></tbody></table>` +
-      (meta ? letterBottomHtml(P) : '')
+      `<tbody>${rows.map(r => `<tr>${r.map((v, j) => td(v, j, false)).join('')}</tr>`).join('')}` +
+      (withTotal ? `<tr>${totalRow.map((v, j) => td(v, j, true)).join('')}</tr>` : '') + '</tbody></table>'
+    let html, tsv
+    if (!meta) {
+      // Records copy: one continuous table marked "FOR RECORDS ONLY".
+      const body = filtered.map(f => cells(f))
+      tsv = [RECORDS_MARK, '', head.join('\t'), ...body.map(r => r.join('\t')), totalRow.join('\t')].join('\n')
+      html = `<p><b style="color:#b91c1c">${RECORDS_MARK}</b></p>` + tableHtml(body, true)
+    } else {
+      // Bank-letter copy: the same pages as the printed letter — every page has its table and the signature place at the end,
+      // a page break between pages (Word / Google Docs keep it), and the total only on the last page.
+      const n = pages.length
+      const label = (i) => n > 1 ? `<p style="text-align:right;color:#666;font-style:italic;font-size:9pt;font-family:'Times New Roman',Times,serif">${i === n - 1 ? 'End of list' : 'Continued on next page'} — Page ${i + 1} of ${n}</p>` : ''
+      html = pages.map((pageRows, i) => {
+        const rows = pageRows.map(f => cells(f))
+        const topPart = i === 0
+          ? letterTopHtml(P)
+          : `<p style="page-break-before:always;${FONT}"><b><u>${esc(P.Lt.subject)} — ${esc(project)} Beneficiaries, ${esc(bank.name)} (continued)</u></b></p>`
+        const closing = i === n - 1 ? `<p style="${FONT}">${esc(P.Lt.regards)}</p>` : ''
+        return `${topPart}${tableHtml(rows, i === n - 1)}${closing}${letterBottomHtml(P)}${label(i)}`
+      }).join('')
+      tsv = pages.map((pageRows, i) => [
+        ...(i === 0 ? [`Date: ${P.Lt.date}`, `Ref No: ${P.Lt.ref}`, '', `To: ${P.Lt.toLines.join(', ')}`, `Subject: ${P.Lt.subject}`, '', P.para, ''] : [`${P.Lt.subject} — ${project} Beneficiaries, ${bank.name} (continued)`, '']),
+        head.join('\t'), ...pageRows.map(f => cells(f).join('\t')), ...(i === n - 1 ? [totalRow.join('\t'), '', P.Lt.regards] : []),
+        '', P.names.join('\t'), '', '', P.titles.join('\t'),
+        ...(n > 1 ? ['', `${i === n - 1 ? 'End of list' : 'Continued on next page'} — Page ${i + 1} of ${n}`] : []),
+      ].join('\n')).join('\n\n\f\n\n')
+    }
     const done = () => { setCopied(true); setTimeout(() => setCopied(false), 2000) }
     const textOnly = () => navigator.clipboard.writeText(tsv).then(done)
     if (window.ClipboardItem && navigator.clipboard?.write) {
