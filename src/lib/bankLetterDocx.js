@@ -12,13 +12,13 @@ const NO_PROOF = { value: 'zxx' } // "no language": stops Word's red spell-check
 const PAGE_H = 15840, TOP_MARGIN = 2160            // letterhead header lives in the top margin
 const BOTTOM_MARGIN = 3672                         // 2.55 in: just bigger than the footer (signature + page no. + HDA footer, about 2.2 in), so the body area never changes
 const BODY_H = PAGE_H - TOP_MARGIN - BOTTOM_MARGIN // 9720
-const ROW = 380                                    // exact height of every table row
+const ROW = 340                                    // exact height of every table row (text is 260 + 60 padding, so it always fits)
 const LINE = 280                                   // exact line height of the letter text
 const BODY_LINE = 300                              // exact line height of the letter paragraph
 const CONT_H = LINE + 120                          // "Request for Urgent Transfer (continued)" heading on later pages
 const SIG_H = 520 + 30 + 2 * 260                   // signature block: room to sign + line + name + title
 const CLOSING_H = 240 + LINE                       // "Yours sincerely," with space before
-const SPARE = 2 * ROW                               // two rows of safety on every page (Word measures slightly taller than other apps)
+const SPARE = Math.round(1.5 * ROW)                // safety space on every page (other apps measure slightly taller)
 
 const bodyOf = xml => {
   const a = xml.indexOf('<w:body>') + 8
@@ -26,7 +26,7 @@ const bodyOf = xml => {
   return xml.slice(a, b)
 }
 
-// Splits the rows over the pages. Every page except the last is filled; the last page keeps at least 5 rows with the total + signature.
+// Splits the rows over the pages. Every page except the last is filled; the last page keeps at least 3 rows with the total + signature.
 function splitRows(rows, topH) {
   const rowsIn = h => Math.max(1, Math.floor((h - SPARE) / ROW))
   const capFull = first => rowsIn(BODY_H - (first ? topH : CONT_H) - ROW)                              // header row + rows
@@ -37,7 +37,7 @@ function splitRows(rows, topH) {
     const first = out.length === 0
     const rest = rows.length - i
     if (rest <= capLast(first)) { out.push(rows.slice(i)); break }
-    const take = Math.max(1, Math.min(capFull(first), rest - 5))
+    const take = Math.max(1, Math.min(capFull(first), rest - 3))
     out.push(rows.slice(i, i + take)); i += take
   }
   return out
