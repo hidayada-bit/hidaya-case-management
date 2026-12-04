@@ -1,7 +1,8 @@
 // Bank letter as a real Word file (.docx) on the HDA letterhead.
 //  - The letterhead (header + footer) comes from public/hda_letter_template.docx, so Word shows it exactly as HDA's own file.
-//  - The table is one continuous table: its green header row repeats on every page and no row splits across pages.
-//  - The signature place is part of the page FOOTER, so it appears at the bottom of EVERY page, above the letterhead footer.
+//  - The table is one continuous table: it fills each page completely, its green header row repeats on every new page and no row splits across pages.
+//  - The signature place comes ONCE, right under the table (total, "Yours sincerely", signatures), on the last page. The last rows stay
+//    together with it, so the signature never sits alone on a page. Each page only carries the page number in the footer.
 const TIMES = 'Times New Roman'
 const NO_PROOF = { value: 'zxx' } // "no language": stops Word's red spell-check lines under names
 
@@ -11,26 +12,6 @@ const bodyOf = xml => {
   return xml.slice(a, b)
 }
 
-
-// Rows per page (Letter, HDA letterhead). Pages before the last carry the footer signature, so they hold fewer rows.
-// LAST page holds fewer still: it also carries the total, "Yours sincerely" and the signature block under the table.
-const CAP = { first: 15, mid: 24, lastWithTop: 12, last: 18 }
-function splitRows(rows) {
-  const n = rows.length
-  if (n <= CAP.lastWithTop) return [rows]
-  const out = []
-  let i = 0
-  // fill pages until what remains fits on a final page
-  while (true) {
-    const rest = n - i
-    const lastCap = out.length === 0 ? CAP.lastWithTop : CAP.last
-    if (rest <= lastCap) { out.push(rows.slice(i)); break }
-    const cap = out.length === 0 ? CAP.first : CAP.mid
-    const take = Math.min(cap, rest - 1) // always leave at least one row for the last page
-    out.push(rows.slice(i, i + take)); i += take
-  }
-  return out
-}
 
 // letter: buildLetter() result · rows: [[no, name, account, amount, remark], ...] · totalText: e.g. "344,000"
 export async function buildBankLetterDocx(templateBuffer, { letter, rows, totalText, para, sum }) {
@@ -61,15 +42,16 @@ export async function buildBankLetterDocx(templateBuffer, { letter, rows, totalT
     borders, width: { size: W[j], type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER,
     shading: o.head ? { type: ShadingType.CLEAR, fill: '1E7D22', color: 'auto' } : undefined,
     margins: { top: 50, bottom: 50, left: 90, right: 90 },
-    children: [new Paragraph({ alignment: j === 3 ? AlignmentType.RIGHT : (o.head && j === 0 ? AlignmentType.CENTER : AlignmentType.LEFT), spacing: { after: 0 }, children: [run(String(text ?? ''), { bold: o.head || o.bold, color: o.head ? 'FFFFFF' : undefined, size: o.head ? 21 : 22 })] })],
+    children: [new Paragraph({ keepNext: o.keep, alignment: j === 3 ? AlignmentType.RIGHT : (o.head && j === 0 ? AlignmentType.CENTER : AlignmentType.LEFT), spacing: { after: 0 }, children: [run(String(text ?? ''), { bold: o.head || o.bold, color: o.head ? 'FFFFFF' : undefined, size: o.head ? 21 : 22 })] })],
   })
   const heads = ['No.', "Parent's/Guardian's Name", 'Account No', 'Amount in birr', 'Remark']
-  const makeTable = (chunk, withTotal) => new Table({
+  const KEEP = 3 // last rows that must stay on the same page as the total and the signature
+  const table = new Table({
     width: { size: 9360, type: WidthType.DXA }, columnWidths: W,
     rows: [
-      new TableRow({ tableHeader: true, cantSplit: true, children: heads.map((h, j) => cell(h, j, { head: true })) }),
-      ...chunk.map(r => new TableRow({ cantSplit: true, height: { value: 380, rule: HeightRule.ATLEAST }, children: r.map((v, j) => cell(v, j)) })),
-      ...(withTotal ? [new TableRow({ cantSplit: true, children: ['', 'Total', '', totalText, ''].map((v, j) => cell(v, j, { bold: true })) })] : []),
+      new TableRow({ tableHeader: true, cantSplit: true, children: heads.map((h, j) => cell(h, j, { head: true, keep: true })) }),
+      ...rows.map((r, i) => new TableRow({ cantSplit: true, height: { value: 380, rule: HeightRule.ATLEAST }, children: r.map((v, j) => cell(v, j, { keep: i >= rows.length - KEEP })) })),
+      new TableRow({ cantSplit: true, children: ['', 'Total', '', totalText, ''].map((v, j) => cell(v, j, { bold: true, keep: true })) }),
     ],
   })
   const closing = [
@@ -87,7 +69,7 @@ export async function buildBankLetterDocx(templateBuffer, { letter, rows, totalT
     width: { size: sigs.length > 1 ? 9360 : SW, type: WidthType.DXA }, columnWidths: colsW,
     borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },
     rows: [
-      new TableRow({ cantSplit: true, height: { value: 620, rule: HeightRule.EXACT }, children: sigCells(() => new TableCell({ borders: noB, width: { size: SW, type: WidthType.DXA }, children: [new Paragraph('')] })) }),
+      new TableRow({ cantSplit: true, height: { value: 620, rule: HeightRule.EXACT }, children: sigCells(() => new TableCell({ borders: noB, width: { size: SW, type: WidthType.DXA }, children: [new Paragraph({ keepNext: true, children: [] })] })) }),
       new TableRow({ cantSplit: true, children: sigCells(s => new TableCell({
         borders: { ...noB, top: { style: BorderStyle.SINGLE, size: 6, color: '000000' } }, width: { size: SW, type: WidthType.DXA }, margins: { top: 30, bottom: 0, left: 0, right: 100 },
         children: [
@@ -108,48 +90,20 @@ export async function buildBankLetterDocx(templateBuffer, { letter, rows, totalT
     const z = await JSZip.loadAsync(await blob.arrayBuffer())
     return bodyOf(await z.file('word/document.xml').async('string'))
   }
-  // ── pages ──
-  // Pages before the last keep the signature place in the footer. The LAST page has no footer signature:
-  // the signature block sits in the body, right under the table / "Yours sincerely".
-  // Word decides the real page breaks, so we split the rows ourselves and end every earlier page with a section break.
-  const chunks = splitRows(rows)
-  const last = chunks.length - 1
-  const contHead = () => para_([run(`${letter.subject} (continued)`, { bold: true, underline: true })], { after: 120 })
-  const brk = '<w:p><w:pPr><w:spacing w:after="0" w:line="20" w:lineRule="exact"/><w:sectPr>SECT</w:sectPr></w:pPr></w:p>'
+  // ── assemble ──
+  // The letter (top, table, closing, signature) is one flowing body, so every page is filled before the next starts.
+  const bodyXml = await gen([...top, table, ...closing, sigTable])
+  const footXml = await gen([pageNo]) // footer: page number only; HDA's own footer lines stay below it
+
   const tz = await JSZip.loadAsync(templateBuffer)
+  // body: replace the template's empty paragraph(s) but keep its page setup (letter size, margins, header/footer links)
   let doc = await tz.file('word/document.xml').async('string')
-  const sect = doc.slice(doc.lastIndexOf('<w:sectPr'), doc.lastIndexOf('</w:sectPr>') + 11)
-  const inner = sect.replace(/^<w:sectPr[^>]*>/, '').replace(/<\/w:sectPr>$/, '')
-  const FOOT2 = 'rIdHdaFooterLast'
-  const innerLast = inner.replace(/(<w:footerReference [^>]*r:id=")[^"]+(")/, `$1${FOOT2}$2`)
-
-  let bodyXml = ''
-  for (let i = 0; i <= last; i++) {
-    const isLast = i === last
-    const kids = [...(i === 0 ? top : [contHead()]), makeTable(chunks[i], isLast), ...(isLast ? [...closing, sigTable] : [])]
-    bodyXml += await gen(kids)
-    if (!isLast) bodyXml += brk.replace('SECT', inner)
-  }
-  const footLastXml = await gen([pageNo])
-  const footSigXml = await gen([sigTable, pageNo])
-
-  // body: replace the template's empty paragraph(s); the final section uses the footer without the signature
-  const a2 = doc.indexOf('<w:body>') + 8, b2 = doc.lastIndexOf('<w:sectPr')
-  doc = doc.slice(0, a2) + bodyXml + doc.slice(b2).replace(inner, innerLast)
+  const a = doc.indexOf('<w:body>') + 8, b = doc.lastIndexOf('<w:sectPr')
+  doc = doc.slice(0, a) + bodyXml + doc.slice(b)
   tz.file('word/document.xml', doc)
-
-  // footer 1 (pages before the last): signature place first, then HDA's own footer lines
-  const orig = await tz.file('word/footer1.xml').async('string')
-  const withAt = (xml, frag) => { const p0 = xml.indexOf('<w:p '); return xml.slice(0, p0) + frag + xml.slice(p0) }
-  tz.file('word/footer1.xml', withAt(orig, footSigXml))
-  // footer 2 (last page): page number + HDA's footer lines, no signature
-  tz.file('word/footer_last.xml', withAt(orig, footLastXml))
-  let rels = await tz.file('word/_rels/document.xml.rels').async('string')
-  const f1 = rels.match(/<Relationship [^>]*Target="footer1\.xml"[^>]*\/>/)[0]
-  rels = rels.replace('</Relationships>', f1.replace(/Id="[^"]+"/, `Id="${FOOT2}"`).replace('footer1.xml', 'footer_last.xml') + '</Relationships>')
-  tz.file('word/_rels/document.xml.rels', rels)
-  let ct = await tz.file('[Content_Types].xml').async('string')
-  ct = ct.replace('</Types>', '<Override PartName="/word/footer_last.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>')
-  tz.file('[Content_Types].xml', ct)
+  let ftr = await tz.file('word/footer1.xml').async('string')
+  const p0 = ftr.indexOf('<w:p ')
+  ftr = ftr.slice(0, p0) + footXml + ftr.slice(p0)
+  tz.file('word/footer1.xml', ftr)
   return tz.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
 }
