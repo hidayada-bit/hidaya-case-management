@@ -95,15 +95,17 @@ const HELD_TD = { padding: '6px 10px', border: '1px solid #f5b5a0', background: 
 
 // Page capacities: the first page also carries the letter heading + body, the last page the closing + signatures.
 const FIRST_CAP = 11, MID_CAP = 17, LAST_CAP = 14 // first/middle pages are shorter: they also carry the signature block at the bottom
-function paginate(rows) {
+// Rows per page for the COPY (pasted into Word on the letterhead): Word fits more rows than the printed letter, so fill the pages better.
+const COPY_CAPS = { first: 12, mid: 20, last: 15, single: 9 }
+function paginate(rows, caps = { first: FIRST_CAP, mid: MID_CAP, last: LAST_CAP, single: 8 }) {
   if (!rows.length) return [[]]
   const pages = []
   let i = 0
   while (i < rows.length) {
-    const cap = pages.length === 0 ? FIRST_CAP : MID_CAP
+    const cap = pages.length === 0 ? caps.first : caps.mid
     pages.push(rows.slice(i, i + cap)); i += cap
   }
-  const lastCap = pages.length === 1 ? 8 : LAST_CAP
+  const lastCap = pages.length === 1 ? caps.single : caps.last
   const last = pages[pages.length - 1]
   if (last.length > lastCap) { pages[pages.length - 1] = last.slice(0, last.length - lastCap); pages.push(last.slice(last.length - lastCap)) }
   return pages
@@ -180,8 +182,8 @@ function BankLetter({ families, bank, project, onClose, isMobile, childCounts = 
   const letterBottomHtml = P => {
     const cols = P.names.map((n, k) => ({ n, t: P.titles[k] }))
     const gap = '<td style="width:0.5in;border:none">&nbsp;</td>'
-    return `<table style="border-collapse:collapse;border:none;margin-top:0.3in;${FONT}">` +
-      `<tr>${cols.map(() => `<td style="width:2.5in;height:0.65in;border:none">&nbsp;</td>`).join(gap)}</tr>` +
+    return `<table style="border-collapse:collapse;border:none;margin-top:0.1in;${FONT}">` +
+      `<tr>${cols.map(() => `<td style="width:2.5in;height:0.5in;border:none">&nbsp;</td>`).join(gap)}</tr>` +
       `<tr>${cols.map(c => `<td style="width:2.5in;border:none;border-top:1px solid #000;padding-top:3px;vertical-align:top;mso-no-proof:yes;${FONT}"><b>${esc(c.n)}</b><br>${esc(c.t)}</td>`).join(gap)}</tr></table>`
   }
 
@@ -206,17 +208,18 @@ function BankLetter({ families, bank, project, onClose, isMobile, childCounts = 
     } else {
       // Bank-letter copy: the same pages as the printed letter — every page has its table and the signature place at the end,
       // a page break between pages (Word / Google Docs keep it), and the total only on the last page.
-      const n = pages.length
+      const copyPages = paginate(filtered, COPY_CAPS)
+      const n = copyPages.length
       const label = (i) => n > 1 ? `<p style="text-align:center;color:#777;font-size:8pt;font-family:'Times New Roman',Times,serif;margin-top:6pt">Page ${i + 1} of ${n}</p>` : ''
-      html = pages.map((pageRows, i) => {
+      html = copyPages.map((pageRows, i) => {
         const rows = pageRows.map(f => cells(f))
         const topPart = i === 0
           ? letterTopHtml(P)
           : `<p style="page-break-before:always;${FONT}"><b><u>${esc(P.Lt.subject)} — ${esc(project)} Beneficiaries (continued)</u></b></p>`
-        const closing = i === n - 1 ? `<p style="${FONT}">${esc(P.Lt.regards)}</p>` : ''
+        const closing = i === n - 1 ? `<p style="margin:8pt 0 0 0;${FONT}">${esc(P.Lt.regards)}</p>` : ''
         return `${topPart}${tableHtml(rows, i === n - 1)}${closing}${letterBottomHtml(P)}${label(i)}`
       }).join('')
-      tsv = pages.map((pageRows, i) => [
+      tsv = copyPages.map((pageRows, i) => [
         ...(i === 0 ? [`Date: ${P.Lt.date}`, `Ref No: ${P.Lt.ref}`, '', `To: ${P.Lt.toLines.join(', ')}`, `Subject: ${P.Lt.subject}`, '', P.para, ''] : [`${P.Lt.subject} — ${project} Beneficiaries, ${bank.name} (continued)`, '']),
         head.join('\t'), ...pageRows.map(f => cells(f).join('\t')), ...(i === n - 1 ? [totalRow.join('\t'), '', P.Lt.regards] : []),
         '', P.names.join('\t'), '', '', P.titles.join('\t'),
