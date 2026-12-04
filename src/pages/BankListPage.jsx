@@ -176,8 +176,14 @@ function BankLetter({ families, bank, project, onClose, isMobile, childCounts = 
     `<p style="${FONT}">To: ${esc(P.Lt.toLines[0] || '')}${P.Lt.toLines.slice(1).map(l => `<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;${esc(l)}`).join('')}</p>` +
     `<p style="text-align:center;${FONT}"><b>Subject:</b> <u>${esc(P.Lt.subject)}</u></p>` +
     `<p style="text-align:justify;${FONT}">${esc(P.para).replace(esc(P.sum), `<b>${esc(P.sum)}</b>`)}</p>`
-  const letterBottomHtml = P =>
-    `<br><table style="border:none;${FONT}"><tr>${P.names.map(n => `<td style="width:2.6in;${FONT}">${esc(n)}</td>`).join('')}</tr><tr>${P.names.map(() => `<td style="height:0.6in">&nbsp;</td>`).join('')}</tr><tr>${P.titles.map(t => `<td style="width:2.6in;${FONT}">${esc(t)}</td>`).join('')}</tr></table>`
+  // Signature place: room to sign, a line, then the name (bold) and title under it. Same look on every page.
+  const letterBottomHtml = P => {
+    const cols = P.names.map((n, k) => ({ n, t: P.titles[k] }))
+    const gap = '<td style="width:0.5in;border:none">&nbsp;</td>'
+    return `<table style="border-collapse:collapse;border:none;margin-top:0.3in;${FONT}">` +
+      `<tr>${cols.map(() => `<td style="width:2.5in;height:0.65in;border:none">&nbsp;</td>`).join(gap)}</tr>` +
+      `<tr>${cols.map(c => `<td style="width:2.5in;border:none;border-top:1px solid #000;padding-top:3px;vertical-align:top;mso-no-proof:yes;${FONT}"><b>${esc(c.n)}</b><br>${esc(c.t)}</td>`).join(gap)}</tr></table>`
+  }
 
   // Copies a real table: pastes as a formatted table in Word / Outlook / Google Docs and as cells in Excel / Sheets.
   // Plain-text (tab-separated) is included as a fallback for apps that only accept text.
@@ -185,11 +191,11 @@ function BankLetter({ families, bank, project, onClose, isMobile, childCounts = 
     const head = hdrs()
     const totalRow = ['', 'Total', '', fmt(totalAmount), '']
     const P = meta ? letterParts(meta) : null
-    const td = (v, j, bold) => `<td style="width:${COLW[j]};border:1px solid #000;padding:4px 8px;${FONT};${j === 3 ? 'text-align:right;' : ''}${bold ? 'font-weight:bold;' : ''}${j === 4 && v ? REMARK_CSS : ''}">${esc(v)}</td>`
+    const td = (v, j, bold) => `<td style="width:${COLW[j]};border:1px solid #000;padding:4px 8px;mso-no-proof:yes;${FONT};${j === 3 ? 'text-align:right;' : ''}${bold ? 'font-weight:bold;' : ''}${j === 4 && v ? REMARK_CSS : ''}">${esc(v)}</td>`
     const tableHtml = (rows, withTotal) =>
       `<table width="100%" style="width:100%;border-collapse:collapse;${FONT}">` +
       `<thead><tr>${head.map((h, j) => `<th style="width:${COLW[j]};border:1px solid #000;padding:4px 8px;${FONT};background:#1e7d22;color:#fff;text-align:left">${esc(h)}</th>`).join('')}</tr></thead>` +
-      `<tbody>${rows.map(r => `<tr>${r.map((v, j) => td(v, j, false)).join('')}</tr>`).join('')}` +
+      `<tbody>${rows.map(r => `<tr style="page-break-inside:avoid">${r.map((v, j) => td(v, j, false)).join('')}</tr>`).join('')}` +
       (withTotal ? `<tr>${totalRow.map((v, j) => td(v, j, true)).join('')}</tr>` : '') + '</tbody></table>'
     let html, tsv
     if (!meta) {
@@ -201,12 +207,12 @@ function BankLetter({ families, bank, project, onClose, isMobile, childCounts = 
       // Bank-letter copy: the same pages as the printed letter — every page has its table and the signature place at the end,
       // a page break between pages (Word / Google Docs keep it), and the total only on the last page.
       const n = pages.length
-      const label = (i) => n > 1 ? `<p style="text-align:right;color:#666;font-style:italic;font-size:9pt;font-family:'Times New Roman',Times,serif">${i === n - 1 ? 'End of list' : 'Continued on next page'} — Page ${i + 1} of ${n}</p>` : ''
+      const label = (i) => n > 1 ? `<p style="text-align:center;color:#777;font-size:8pt;font-family:'Times New Roman',Times,serif;margin-top:6pt">Page ${i + 1} of ${n}</p>` : ''
       html = pages.map((pageRows, i) => {
         const rows = pageRows.map(f => cells(f))
         const topPart = i === 0
           ? letterTopHtml(P)
-          : `<p style="page-break-before:always;${FONT}"><b><u>${esc(P.Lt.subject)} — ${esc(project)} Beneficiaries, ${esc(bank.name)} (continued)</u></b></p>`
+          : `<p style="page-break-before:always;${FONT}"><b><u>${esc(P.Lt.subject)} — ${esc(project)} Beneficiaries (continued)</u></b></p>`
         const closing = i === n - 1 ? `<p style="${FONT}">${esc(P.Lt.regards)}</p>` : ''
         return `${topPart}${tableHtml(rows, i === n - 1)}${closing}${letterBottomHtml(P)}${label(i)}`
       }).join('')
